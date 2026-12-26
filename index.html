@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Informe de la prueba - Poolvalencia</title>
+<style>
+ body{font-family:Barlow,Arial,sans-serif;background:#f4f2f0;color:#3A3733;margin:0;padding:16px}
+ main{max-width:640px;margin:0 auto;background:#fff;border-top:8px solid #C63340;border-radius:8px;padding:20px}
+ h1{font-size:22px;margin:0 0 4px} h2{font-size:16px;color:#C63340;margin:22px 0 0}
+ label{display:block;font-weight:600;margin:12px 0 4px;font-size:14px}
+ input,textarea,select{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px;border:1px solid #bbb;border-radius:6px}
+ textarea{min-height:64px} button{margin-top:16px;width:100%;padding:13px;border:0;border-radius:6px;background:#C63340;color:#fff;font:inherit;font-weight:700}
+ button:disabled{opacity:.5} #msg{margin-top:12px;font-weight:600;white-space:pre-wrap} #resto{display:none}
+</style></head><body><main>
+<h1>Informe de la prueba</h1>
+<div>Club de Billar Poolvalencia · director deportivo. Se envía a la federación.</div>
+<label for="enlace">Enlace de la prueba en CueScore</label><input id="enlace" inputmode="url">
+<label for="director">Director deportivo (nombre y apellidos) *</label><input id="director">
+<label for="correo">Tu correo, para recordarte el envío</label><input id="correo" type="email">
+<button type="button" id="bCargar">Cargar la prueba</button>
+<form id="resto">
+ <h2 id="titulo"></h2>
+ <label for="inicio">Hora de inicio</label><input id="inicio" type="time">
+ <label for="fin">Hora de fin</label><input id="fin" type="time">
+ <label for="inscritos">Inscritos</label><input id="inscritos">
+ <label for="primero">1.º</label><input id="primero">
+ <label for="segundo">2.º</label><input id="segundo">
+ <label for="tercero">3.º</label><input id="tercero">
+ <label for="tercero2">3.º</label><input id="tercero2">
+ <label for="nopresentados">No presentados</label><textarea id="nopresentados"></textarea>
+ <label for="foto">Foto del podio con los cuatro *</label><input id="foto" type="file" accept="image/*">
+ <label for="faltan">Si falta alguien en la foto: quién y por qué</label><input id="faltan">
+ <label for="incidencias">Incidencias * (qué, quién, hora y qué se decidió; o "Ninguna")</label><textarea id="incidencias"></textarea>
+ <label for="sanciones">Sanciones o reclamaciones</label><textarea id="sanciones"></textarea>
+ <label for="emisiones">Emisión por mesa * (revisa los enlaces y quita los cortes que no valgan)</label><textarea id="emisiones" style="min-height:140px"></textarea>
+ <label for="cortes">Mesas sin emisión o cortes, y motivo</label><textarea id="cortes"></textarea>
+ <label for="libres">¿Se jugó o entrenó en mesas de competición libres? *</label>
+ <select id="libres"><option value="">Elige</option><option>No</option><option>Sí</option></select>
+ <label for="excepcion">Si es que sí, con qué excepción</label><input id="excepcion">
+ <label for="material">Problemas con mesas o material</label><textarea id="material"></textarea>
+ <label for="observaciones">Observaciones</label><textarea id="observaciones"></textarea>
+ <button id="bEnviar">Enviar informe a la federación</button>
+</form>
+<div id="msg" role="status"></div>
+</main>
+<script>
+var torneo=null, $=function(i){return document.getElementById(i)};
+var API='https://script.google.com/macros/s/AKfycbzApHg2QvZEZGcw6c4UHB5svwrHqaEl7uYBP9mz3Pq-2N_q4OU-mVqPGljlTYsAjFydzA/exec';
+function api(datos){
+  return fetch(API,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(datos)})
+    .then(function(r){return r.json()})
+    .catch(function(){throw new Error('No hay conexión con el servidor. Inténtalo otra vez.')})
+    .then(function(r){if(!r.ok)throw new Error(r.error);return r.r});
+}
+function msg(t){$('msg').textContent=t}
+function fallo(e){msg(e.message||String(e));$('bCargar').disabled=false;$('bEnviar').disabled=false}
+$('bCargar').onclick=function(){
+  if(!$('director').value.trim()){msg('Pon tu nombre.');return}
+  this.disabled=true;msg('Cargando…');
+  api({a:'cargar',enlace:$('enlace').value}).then(function(d){
+    torneo=d;$('bCargar').disabled=false;
+    $('titulo').textContent=d.nombre+' · '+d.fecha+' · '+d.modalidad+(d.prueba_de_ensayo?' · ENSAYO':'');
+    $('inscritos').value=d.inscritos;
+    ['primero','segundo','tercero','tercero2'].forEach(function(k){$(k).value=d.podio[k]});
+    $('emisiones').value=d.emisiones;
+    if(!d.emisiones)$('emisiones').placeholder='No hay emisiones con el nombre de la prueba. Pega los enlaces o explica por qué no hubo.';
+    $('resto').style.display='block';msg('');
+    api({a:'apuntar',id:d.id,director:$('director').value,correo:$('correo').value}).catch(function(){});
+  }).catch(fallo);
+};
+function reducir(file,ok){
+  var img=new Image(),u=URL.createObjectURL(file);
+  img.onload=function(){var k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    ok(c.toDataURL('image/jpeg',0.85).split(',')[1])};
+  img.onerror=function(){fallo({message:'No puedo leer esa foto. Prueba con un JPG.'})};
+  img.src=u;
+}
+$('resto').onsubmit=function(ev){
+  ev.preventDefault();
+  var f=$('foto').files[0];
+  if(!f){msg('Falta la foto del podio.');return}
+  $('bEnviar').disabled=true;msg('Enviando…');
+  reducir(f,function(b64){
+    var x={id:torneo.id,director:$('director').value,foto:b64};
+    ['inicio','fin','inscritos','primero','segundo','tercero','tercero2','nopresentados','faltan','incidencias','sanciones','emisiones','cortes','libres','excepcion','material','observaciones'].forEach(function(k){x[k]=$(k).value});
+    api({a:'enviar',x:x}).then(function(t){msg(t);$('resto').style.display='none'}).catch(fallo);
+  });
+};
+</script></body></html>
