@@ -20,6 +20,7 @@
 <button type="button" id="bCargar">Cargar la prueba</button>
 <form id="resto">
  <h2 id="titulo"></h2>
+ <label for="categoria">Categoría de la prueba *</label><input id="categoria" placeholder="Ej.: 1ª, 2ª, 3ª, Femenina, Open">
  <label for="inicio">Hora de inicio</label><input id="inicio" type="time">
  <label for="fin">Hora de fin</label><input id="fin" type="time">
  <label for="inscritos">Inscritos</label><input id="inscritos">
@@ -59,8 +60,9 @@ $('bCargar').onclick=function(){
   this.disabled=true;msg('Cargando…');
   api({a:'cargar',enlace:$('enlace').value}).then(function(d){
     torneo=d;$('bCargar').disabled=false;
-    $('titulo').textContent=d.nombre+' · '+d.fecha+' · '+d.modalidad+(d.prueba_de_ensayo?' · ENSAYO':'');
-    $('inscritos').value=d.inscritos;
+    try{localStorage.setItem('director',JSON.stringify([$('director').value,$('correo').value]))}catch(e){}
+    $('titulo').textContent=d.nombre+' · '+d.fecha+' · '+d.modalidad+' · Sede: Poolvalencia'+(d.prueba_de_ensayo?' · ENSAYO':'');
+    $('inscritos').value=d.inscritos;$('categoria').value=d.categoria||'';
     ['primero','segundo','tercero','tercero2'].forEach(function(k){$(k).value=d.podio[k]});
     $('emisiones').value=d.emisiones;
     if(!d.emisiones)$('emisiones').placeholder='No hay emisiones con el nombre de la prueba. Pega los enlaces o explica por qué no hubo.';
@@ -83,8 +85,19 @@ $('resto').onsubmit=function(ev){
   $('bEnviar').disabled=true;msg('Enviando…');
   reducir(f,function(b64){
     var x={id:torneo.id,director:$('director').value,foto:b64};
-    ['inicio','fin','inscritos','primero','segundo','tercero','tercero2','nopresentados','faltan','incidencias','sanciones','emisiones','cortes','libres','excepcion','material','observaciones'].forEach(function(k){x[k]=$(k).value});
+    ['categoria','inicio','fin','inscritos','primero','segundo','tercero','tercero2','nopresentados','faltan','incidencias','sanciones','emisiones','cortes','libres','excepcion','material','observaciones'].forEach(function(k){x[k]=$(k).value});
     api({a:'enviar',x:x}).then(function(t){msg(t);$('resto').style.display='none'}).catch(fallo);
   });
 };
+(function(){
+  try{var g=JSON.parse(localStorage.getItem('director'));if(g){$('director').value=g[0];$('correo').value=g[1]}}catch(e){}
+  var k=new URLSearchParams(location.search).get('k');
+  if(!k)return;
+  msg('Cargando tus datos…');$('bCargar').disabled=true;
+  api({a:'datos',k:k}).then(function(d){
+    $('bCargar').disabled=false;msg('');
+    ['enlace','director','correo'].forEach(function(c){$(c).value=d[c]});
+    if(d.enlace&&d.director)$('bCargar').click();
+  }).catch(fallo);
+})();
 </script></body></html>
